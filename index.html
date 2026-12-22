@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Weighted Spot Roller</title>
+<style>
+  :root {
+    --bg: #f3f4f7;
+    --card: #ffffff;
+    --border: #e4e7ec;
+    --input: #c4cad4;
+    --text: #0f1420;
+    --muted: #5b6475;
+    --primary: #2b4eeb;
+    --primary-soft: #e8edff;
+    --danger: #d92d20;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+  header {
+    background: #0b1322;
+    color: #fff;
+    padding: 18px 32px;
+    font-weight: 700;
+    font-size: 15px;
+    letter-spacing: .2px;
+  }
+  main {
+    max-width: 1040px;
+    margin: 28px auto;
+    padding: 0 20px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    align-items: start;
+  }
+  @media (max-width: 820px) { main { grid-template-columns: 1fr; } }
+  h1 { grid-column: 1 / -1; margin: 0; font-size: 22px; }
+  .sub { grid-column: 1 / -1; margin: -12px 0 0; color: var(--muted); font-size: 14px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 18px;
+  }
+  .card h2 { margin: 0 0 14px; font-size: 15px; }
+  .row { display: grid; grid-template-columns: 22px 1fr 84px 54px 28px; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .row .idx { color: var(--muted); font-size: 12px; text-align: center; }
+  .head { color: var(--muted); font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .5px; margin-bottom: 6px; }
+  input[type=text], input[type=number] {
+    width: 100%;
+    height: 36px;
+    border: 1px solid var(--input);
+    border-radius: 4px;
+    padding: 0 10px;
+    font: inherit;
+    font-size: 13px;
+    color: var(--text);
+    background: #fff;
+  }
+  input:focus { outline: 2px solid var(--primary-soft); border-color: var(--primary); }
+  .pct { font-size: 12px; color: var(--muted); text-align: right; }
+  button {
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    height: 36px;
+    border-radius: 4px;
+    border: 1px solid var(--input);
+    background: #fff;
+    color: var(--text);
+    padding: 0 14px;
+    cursor: pointer;
+  }
+  button:hover { background: #f8f9fb; }
+  button.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+  button.primary:hover { background: #2342d0; }
+  button.x { width: 28px; padding: 0; border: none; color: var(--muted); font-size: 18px; background: transparent; }
+  button.x:hover { color: var(--danger); background: transparent; }
+  .controls { display: flex; gap: 12px; align-items: end; flex-wrap: wrap; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); }
+  .controls label { display: flex; flex-direction: column; gap: 4px; font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; }
+  .controls input { width: 110px; }
+  .spacer { flex: 1; }
+  .note { font-size: 12px; color: var(--muted); margin-top: 10px; }
+  .error { color: var(--danger); font-size: 12px; margin-top: 8px; min-height: 16px; }
+
+  .stack { display: flex; flex-direction: column; gap: 10px; min-height: 80px; }
+  .slot {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 16px;
+    background: #fff;
+    animation: drop .35s cubic-bezier(.2,.9,.3,1.2) both;
+  }
+  .slot .n {
+    width: 30px; height: 30px; border-radius: 50%;
+    background: var(--primary); color: #fff;
+    display: grid; place-items: center; font-weight: 700; font-size: 13px; flex: none;
+  }
+  .slot:first-child { border-color: var(--primary); background: var(--primary-soft); }
+  .slot .name { font-weight: 600; font-size: 15px; flex: 1; overflow-wrap: anywhere; }
+  .slot .w { font-size: 12px; color: var(--muted); }
+  .empty { color: var(--muted); font-size: 14px; text-align: center; padding: 28px 0; border: 1px dashed var(--input); border-radius: 8px; }
+  @keyframes drop { from { opacity: 0; transform: translateY(-14px) scale(.97); } to { opacity: 1; transform: none; } }
+
+  .sim { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border); }
+  .sim h3 { margin: 0 0 10px; font-size: 13px; }
+  .bar { display: grid; grid-template-columns: 110px 1fr 48px; gap: 8px; align-items: center; margin-bottom: 6px; font-size: 12px; }
+  .bar .track { height: 8px; background: var(--border); border-radius: 4px; overflow: hidden; }
+  .bar .fill { height: 100%; background: var(--primary); border-radius: 4px; }
+  .bar .label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bar .val { text-align: right; color: var(--muted); }
+</style>
+</head>
+<body>
+<header>Weighted Spot Roller</header>
+<main>
+  <h1>Who gets the spots?</h1>
+  <p class="sub">Add up to 10 items with a weight. Pick how many spots are filled, then roll. Higher weight means a higher chance of landing in an earlier spot.</p>
+
+  <section class="card">
+    <h2>Items</h2>
+    <div class="row head"><span></span><span>Name</span><span>Weight</span><span style="text-align:right">Chance</span><span></span></div>
+    <div id="items"></div>
+    <div class="controls">
+      <button id="add">+ Add item</button>
+      <span class="spacer"></span>
+      <label>Spots
+        <input id="spots" type="number" min="1" max="10" value="3">
+      </label>
+      <button id="roll" class="primary">Roll</button>
+    </div>
+    <div class="error" id="error"></div>
+    <div class="note">Chance is each item's share of the total weight for spot 1. After an item is placed it is removed and the remaining weights are used for the next spot.</div>
+  </section>
+
+  <section class="card">
+    <h2>Result</h2>
+    <div id="result" class="stack"><div class="empty">Press Roll to fill the spots.</div></div>
+    <div class="sim">
+      <h3>Odds check</h3>
+      <div style="display:flex; gap:10px; align-items:center; margin-bottom:10px;">
+        <button id="sim">Simulate 5,000 rolls</button>
+        <span class="note" style="margin:0">Shows how often each item lands in any spot.</span>
+      </div>
+      <div id="simOut"></div>
+    </div>
+  </section>
+</main>
+
+<script>
+(() => {
+  const MAX_ITEMS = 10;
+  const state = [
+    { name: 'Item A', weight: 5 },
+    { name: 'Item B', weight: 3 },
+    { name: 'Item C', weight: 2 },
+  ];
+
+  const $items = document.getElementById('items');
+  const $add = document.getElementById('add');
+  const $roll = document.getElementById('roll');
+  const $spots = document.getElementById('spots');
+  const $error = document.getElementById('error');
+  const $result = document.getElementById('result');
+  const $sim = document.getElementById('sim');
+  const $simOut = document.getElementById('simOut');
+
+  const esc = s => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const validItems = () => state.filter(i => i.name.trim() && i.weight > 0);
+
+  function render() {
+    const total = validItems().reduce((s, i) => s + i.weight, 0);
+    $items.innerHTML = '';
+    state.forEach((item, idx) => {
+      const row = document.createElement('div');
+      row.className = 'row';
+      const share = item.name.trim() && item.weight > 0 && total ? Math.round((item.weight / total) * 100) + '%' : '-';
+      row.innerHTML =
+        `<span class="idx">${idx + 1}</span>` +
+        `<input type="text" placeholder="Item name" value="${esc(item.name)}" maxlength="40">` +
+        `<input type="number" min="0" step="1" value="${item.weight}">` +
+        `<span class="pct">${share}</span>` +
+        `<button class="x" title="Remove" aria-label="Remove item">×</button>`;
+      const [nameEl, weightEl] = row.querySelectorAll('input');
+      nameEl.addEventListener('input', () => { item.name = nameEl.value; updatePercents(); });
+      weightEl.addEventListener('input', () => { item.weight = Math.max(0, Number(weightEl.value) || 0); updatePercents(); });
+      row.querySelector('.x').addEventListener('click', () => { state.splice(idx, 1); render(); });
+      $items.appendChild(row);
+    });
+    $add.disabled = state.length >= MAX_ITEMS;
+    $add.style.opacity = $add.disabled ? .5 : 1;
+  }
+
+  function updatePercents() {
+    const total = validItems().reduce((s, i) => s + i.weight, 0);
+    [...$items.children].forEach((row, idx) => {
+      const item = state[idx];
+      row.querySelector('.pct').textContent =
+        item.name.trim() && item.weight > 0 && total ? Math.round((item.weight / total) * 100) + '%' : '-';
+    });
+  }
+
+  // Weighted draw without replacement: pick by weight, remove, repeat.
+  function draw(items, spots) {
+    const pool = items.slice();
+    const out = [];
+    for (let s = 0; s < spots && pool.length; s++) {
+      const total = pool.reduce((sum, i) => sum + i.weight, 0);
+      let r = Math.random() * total;
+      let pick = pool.length - 1;
+      for (let i = 0; i < pool.length; i++) {
+        r -= pool[i].weight;
+        if (r < 0) { pick = i; break; }
+      }
+      out.push(pool.splice(pick, 1)[0]);
+    }
+    return out;
+  }
+
+  function readSpots(items) {
+    const n = Math.floor(Number($spots.value));
+    if (!n || n < 1) return { error: 'Spots must be at least 1.' };
+    if (n > items.length) return { error: `Spots (${n}) can't be more than the ${items.length} items with a name and weight above 0.` };
+    return { n };
+  }
+
+  $add.addEventListener('click', () => {
+    if (state.length < MAX_ITEMS) { state.push({ name: '', weight: 1 }); render(); $items.lastElementChild.querySelector('input').focus(); }
+  });
+
+  $roll.addEventListener('click', () => {
+    const items = validItems();
+    $error.textContent = '';
+    if (!items.length) { $error.textContent = 'Add at least one item with a name and a weight above 0.'; return; }
+    const { n, error } = readSpots(items);
+    if (error) { $error.textContent = error; return; }
+    const picked = draw(items, n);
+    $result.innerHTML = '';
+    picked.forEach((item, i) => {
+      const el = document.createElement('div');
+      el.className = 'slot';
+      el.style.animationDelay = (i * 90) + 'ms';
+      el.innerHTML = `<div class="n">${i + 1}</div><div class="name">${esc(item.name)}</div><div class="w">weight ${item.weight}</div>`;
+      $result.appendChild(el);
+    });
+  });
+
+  $sim.addEventListener('click', () => {
+    const items = validItems();
+    $error.textContent = '';
+    if (!items.length) { $error.textContent = 'Add at least one item with a name and a weight above 0.'; return; }
+    const { n, error } = readSpots(items);
+    if (error) { $error.textContent = error; return; }
+    const RUNS = 5000;
+    const counts = new Map(items.map(i => [i, 0]));
+    for (let r = 0; r < RUNS; r++) draw(items, n).forEach(i => counts.set(i, counts.get(i) + 1));
+    $simOut.innerHTML = [...counts.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .map(([item, c]) => {
+        const pct = (c / RUNS) * 100;
+        return `<div class="bar"><span class="label" title="${esc(item.name)}">${esc(item.name)}</span>` +
+               `<span class="track"><span class="fill" style="width:${pct}%;display:block"></span></span>` +
+               `<span class="val">${pct.toFixed(1)}%</span></div>`;
+      }).join('');
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
