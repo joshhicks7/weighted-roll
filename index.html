@@ -115,11 +115,25 @@
 
   .sim { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border); }
   .sim h3 { margin: 0 0 10px; font-size: 13px; }
-  .bar { display: grid; grid-template-columns: 110px 1fr 48px; gap: 8px; align-items: center; margin-bottom: 6px; font-size: 12px; }
-  .bar .track { height: 8px; background: var(--border); border-radius: 4px; overflow: hidden; }
-  .bar .fill { height: 100%; background: var(--primary); border-radius: 4px; }
-  .bar .label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .bar .val { text-align: right; color: var(--muted); }
+  .tablewrap { overflow-x: auto; }
+  table.odds { width: 100%; border-collapse: separate; border-spacing: 0 4px; font-size: 12px; }
+  table.odds th {
+    font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .4px;
+    color: var(--muted); text-align: center; padding: 4px 6px; white-space: nowrap;
+  }
+  table.odds th.rowname {
+    text-align: left; text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: 600;
+    color: var(--text); max-width: 120px; overflow: hidden; text-overflow: ellipsis; padding-left: 0;
+  }
+  table.odds td { text-align: center; padding: 0 3px; }
+  .heat {
+    display: block; padding: 6px 4px; border-radius: 4px; font-variant-numeric: tabular-nums;
+    background: rgba(43, 78, 235, calc(var(--p) / 100 * .85 + .04));
+    color: var(--text);
+  }
+  .heat.hi { color: #fff; }
+  th.anycol, td.anycol { border-left: 1px solid var(--border); padding-left: 8px; }
+  td.anycol .heat { font-weight: 700; }
 </style>
 </head>
 <body>
@@ -151,7 +165,7 @@
       <h3>Odds check</h3>
       <div style="display:flex; gap:10px; align-items:center; margin-bottom:10px;">
         <button id="sim">Simulate 5,000 rolls</button>
-        <span class="note" style="margin:0">Shows how often each item lands in any spot.</span>
+        <span class="note" style="margin:0">Chance of each item landing in each spot, and in any spot.</span>
       </div>
       <div id="simOut"></div>
     </div>
@@ -263,16 +277,29 @@
     const { n, error } = readSpots(items);
     if (error) { $error.textContent = error; return; }
     const RUNS = 5000;
-    const counts = new Map(items.map(i => [i, 0]));
-    for (let r = 0; r < RUNS; r++) draw(items, n).forEach(i => counts.set(i, counts.get(i) + 1));
-    $simOut.innerHTML = [...counts.entries()]
-      .sort((a, b) => b[1] - a[1])
-      .map(([item, c]) => {
-        const pct = (c / RUNS) * 100;
-        return `<div class="bar"><span class="label" title="${esc(item.name)}">${esc(item.name)}</span>` +
-               `<span class="track"><span class="fill" style="width:${pct}%;display:block"></span></span>` +
-               `<span class="val">${pct.toFixed(1)}%</span></div>`;
-      }).join('');
+    const stats = new Map(items.map(i => [i, { spots: new Array(n).fill(0), any: 0 }]));
+    for (let r = 0; r < RUNS; r++) {
+      draw(items, n).forEach((item, s) => {
+        const st = stats.get(item);
+        st.spots[s]++;
+        st.any++;
+      });
+    }
+    const heat = c => {
+      const pct = (c / RUNS) * 100;
+      return `<span class="heat${pct >= 45 ? ' hi' : ''}" style="--p:${pct}">${pct.toFixed(1)}%</span>`;
+    };
+    const cell = c => `<td>${heat(c)}</td>`;
+    const head = Array.from({ length: n }, (_, s) => `<th>Spot ${s + 1}</th>`).join('');
+    const rows = [...stats.entries()]
+      .sort((a, b) => b[1].any - a[1].any)
+      .map(([item, st]) =>
+        `<tr><th class="rowname" title="${esc(item.name)}">${esc(item.name)}</th>` +
+        st.spots.map(cell).join('') +
+        `<td class="anycol">${heat(st.any)}</td></tr>`
+      ).join('');
+    $simOut.innerHTML =
+      `<div class="tablewrap"><table class="odds"><thead><tr><th></th>${head}<th class="anycol">Any spot</th></tr></thead><tbody>${rows}</tbody></table></div>`;
   });
 
   render();
